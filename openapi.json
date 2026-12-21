@@ -1,0 +1,1745 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Cold Custody Proxy",
+    "version": "0.8.0",
+    "description": "Kurum içi platform API’si. Üretimde karşılıklı TLS gerekir. Tüm çağrılarda Bearer JWT zorunludur. JWT iss, aud, sub, firm, person, role, jti, iat ve exp içerir. Azami ömür 900 saniyedir. Karar tokenı yalnız decisions yolunda kullanılır. POST için Content-Length, X-Signature ve Idempotency-Key zorunludur. UTF-8 JSON gövdesi en fazla 4096 bayttır. Aynı aktör ve istek tekrarında ilk yanıt döner. Durum için GET kullanın. HTTP 200 emrin kesinleştiğini göstermez. Örnekler sentetiktir."
+  },
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ],
+  "paths": {
+    "/v1/networks": {
+      "get": {
+        "operationId": "listNetworks",
+        "summary": "Etkin ağları listele",
+        "description": "Roller — maker, checker, reader, risk. Firmanın politikası olan ağlar, ağ koduna göre sıralanır.",
+        "responses": {
+          "200": {
+            "description": "Başarılı yanıt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Networks"
+                },
+                "example": [
+                  {
+                    "network": "bitcoin",
+                    "asset": "BTC"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "500": {
+            "description": "Beklenmeyen servis hatası. POST sonucunu aynı istek anahtarıyla kontrol edin."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "maker",
+          "checker",
+          "reader",
+          "risk"
+        ]
+      }
+    },
+    "/v1/wallets": {
+      "post": {
+        "operationId": "createWallet",
+        "summary": "Soğuk cüzdan açılış isteği kaydet",
+        "description": "Roller — maker. İlk kayıt READY olur. ACTIVE durumunu ayrı sorgulayın.",
+        "responses": {
+          "200": {
+            "description": "Başarılı yanıt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wallet"
+                },
+                "example": {
+                  "id": "51171f25cb0d4eaf8322607f62987ad6",
+                  "state": "READY",
+                  "digest": "7622b03e9099a994e733d84c876c458b2f5e03b94678f606336063356b6e6506",
+                  "payload": "{\"id\":\"51171f25cb0d4eaf8322607f62987ad6\",\"firm\":\"demo\",\"network\":\"bitcoin\",\"policy\":\"proxy-5\",\"policyRevision\":1,\"maker\":\"maker1\",\"person\":\"p1\",\"created\":1800000000,\"mode\":\"cold\"}"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Http413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "500": {
+            "description": "Beklenmeyen servis hatası. POST sonucunu aynı istek anahtarıyla kontrol edin."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "maker"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletRequest"
+              },
+              "example": {
+                "network": "bitcoin"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/wallets/{id}": {
+      "get": {
+        "operationId": "getWallet",
+        "summary": "Cüzdan durumunu getir",
+        "description": "Roller — maker, checker, reader, risk. Firmanın kendi cüzdan komutunu gösterir.",
+        "responses": {
+          "200": {
+            "description": "Başarılı yanıt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wallet"
+                },
+                "example": {
+                  "id": "51171f25cb0d4eaf8322607f62987ad6",
+                  "state": "ACTIVE",
+                  "digest": "7622b03e9099a994e733d84c876c458b2f5e03b94678f606336063356b6e6506",
+                  "payload": "{\"id\":\"51171f25cb0d4eaf8322607f62987ad6\",\"firm\":\"demo\",\"network\":\"bitcoin\",\"policy\":\"proxy-5\",\"policyRevision\":1,\"maker\":\"maker1\",\"person\":\"p1\",\"created\":1800000000,\"mode\":\"cold\"}"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "description": "Kayıt veya bakiye tutarlılığı doğrulanamadı.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "INTEGRITY"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "500": {
+            "description": "Beklenmeyen servis hatası. POST sonucunu aynı istek anahtarıyla kontrol edin."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "maker",
+          "checker",
+          "reader",
+          "risk"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ]
+      }
+    },
+    "/v1/wallets/{id}/balance": {
+      "get": {
+        "operationId": "getBalance",
+        "summary": "Cüzdan bakiyesini getir",
+        "description": "Roller — maker, checker, reader, risk. Yalnız ACTIVE cüzdanda kullanılabilir. available_atomic rezervasyonları ve ücretlerini düşer.",
+        "responses": {
+          "200": {
+            "description": "Başarılı yanıt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Balance"
+                },
+                "example": {
+                  "network": "bitcoin",
+                  "available_atomic": "8999",
+                  "units_atomic": "10000",
+                  "version": 1,
+                  "observed_at": 1800000001
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "description": "Firma kaydı yok.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "TENANT"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "description": "Kayıt veya bakiye tutarlılığı doğrulanamadı.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "INTEGRITY"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "500": {
+            "description": "Beklenmeyen servis hatası. POST sonucunu aynı istek anahtarıyla kontrol edin."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "maker",
+          "checker",
+          "reader",
+          "risk"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ]
+      }
+    },
+    "/v1/transfers": {
+      "post": {
+        "operationId": "createTransfer",
+        "summary": "Transfer isteği kaydet",
+        "description": "Roller — maker. Tutar ve ücret rezerve edilir. İki ayrı onay beklenir.",
+        "responses": {
+          "200": {
+            "description": "Başarılı yanıt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                },
+                "example": {
+                  "id": "22ab7728553d423897016bce2762ab68",
+                  "state": "PENDING",
+                  "digest": "1f2357e528ffc137aaf2ee358930127fc3fbd2fcb589e6ff108a77e41acc670d",
+                  "payload": "{\"id\":\"22ab7728553d423897016bce2762ab68\",\"firm\":\"demo\",\"network\":\"bitcoin\",\"policy\":\"proxy-5\",\"policyRevision\":1,\"maker\":\"maker1\",\"person\":\"p1\",\"created\":1800000000,\"wallet\":\"51171f25cb0d4eaf8322607f62987ad6\",\"destination\":\"cold\",\"amount\":\"1000\",\"address\":\"TEST_ONLY\",\"fee\":\"1\",\"revision\":1}"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Http413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "500": {
+            "description": "Beklenmeyen servis hatası. POST sonucunu aynı istek anahtarıyla kontrol edin."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "maker"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferRequest"
+              },
+              "example": {
+                "wallet": "51171f25cb0d4eaf8322607f62987ad6",
+                "network": "bitcoin",
+                "destination": "cold",
+                "amount_atomic": "1000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/transfers/{id}": {
+      "get": {
+        "operationId": "getTransfer",
+        "summary": "Transfer durumunu getir",
+        "description": "Roller — maker, checker, reader, risk. UNKNOWN durumunda yeni emir oluşturmayın. Mutabakat sonucunu bu yoldan izleyin.",
+        "responses": {
+          "200": {
+            "description": "Başarılı yanıt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                },
+                "example": {
+                  "id": "22ab7728553d423897016bce2762ab68",
+                  "state": "SETTLED",
+                  "digest": "1f2357e528ffc137aaf2ee358930127fc3fbd2fcb589e6ff108a77e41acc670d",
+                  "payload": "{\"id\":\"22ab7728553d423897016bce2762ab68\",\"firm\":\"demo\",\"network\":\"bitcoin\",\"policy\":\"proxy-5\",\"policyRevision\":1,\"maker\":\"maker1\",\"person\":\"p1\",\"created\":1800000000,\"wallet\":\"51171f25cb0d4eaf8322607f62987ad6\",\"destination\":\"cold\",\"amount\":\"1000\",\"address\":\"TEST_ONLY\",\"fee\":\"1\",\"revision\":1}"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "description": "Kayıt veya bakiye tutarlılığı doğrulanamadı.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "INTEGRITY"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "500": {
+            "description": "Beklenmeyen servis hatası. POST sonucunu aynı istek anahtarıyla kontrol edin."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "maker",
+          "checker",
+          "reader",
+          "risk"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ]
+      }
+    },
+    "/v1/transfers/{id}/decisions": {
+      "post": {
+        "operationId": "decideTransfer",
+        "summary": "Transferi onayla veya reddet",
+        "description": "Roller — checker. Başlatandan farklı iki ayrı kişi 15 dakika içinde onaylamalı. Ret işlemi REJECTED yapar. Gövdenin digest alanı transfer özetidir. JWT mfa_at alanı en fazla 120 saniye önceki MFA zamanıdır ve iat değerini aşamaz. JWT digest alanı boşluksuz UTF-8 [\"custody-decision-v1\",\"<işlem özeti>\",\"<approve veya reject>\"] dizisinin küçük harfli SHA-256 özetidir.",
+        "responses": {
+          "200": {
+            "description": "Başarılı yanıt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                },
+                "example": {
+                  "id": "22ab7728553d423897016bce2762ab68",
+                  "state": "READY",
+                  "digest": "1f2357e528ffc137aaf2ee358930127fc3fbd2fcb589e6ff108a77e41acc670d",
+                  "payload": "{\"id\":\"22ab7728553d423897016bce2762ab68\",\"firm\":\"demo\",\"network\":\"bitcoin\",\"policy\":\"proxy-5\",\"policyRevision\":1,\"maker\":\"maker1\",\"person\":\"p1\",\"created\":1800000000,\"wallet\":\"51171f25cb0d4eaf8322607f62987ad6\",\"destination\":\"cold\",\"amount\":\"1000\",\"address\":\"TEST_ONLY\",\"fee\":\"1\",\"revision\":1}"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Http413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "500": {
+            "description": "Beklenmeyen servis hatası. POST sonucunu aynı istek anahtarıyla kontrol edin."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "checker"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              },
+              "example": {
+                "digest": "1f2357e528ffc137aaf2ee358930127fc3fbd2fcb589e6ff108a77e41acc670d",
+                "decision": "approve"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/freeze": {
+      "post": {
+        "operationId": "freezeFirm",
+        "summary": "Firma işlemlerini dondur",
+        "description": "Roller — risk. Yeni yazma ve gönderim kararlarını durdurur. Önceden başlamış gönderimler geri alınmaz. Boş JSON nesnesi zorunludur.",
+        "responses": {
+          "200": {
+            "description": "Başarılı yanıt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Frozen"
+                },
+                "example": {
+                  "frozen": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Http413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "500": {
+            "description": "Beklenmeyen servis hatası. POST sonucunu aynı istek anahtarıyla kontrol edin."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "risk"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Freeze"
+              },
+              "example": {}
+            }
+          }
+        }
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "operationId": "listAuditEvents",
+        "summary": "Firma denetim kayıtlarını getir",
+        "description": "Roller — risk. En yeni seq önce gelir. Son 100 yerel denetim kaydıyla sınırlıdır. RabbitMQ gövdelerini içermez.",
+        "responses": {
+          "200": {
+            "description": "Başarılı yanıt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEvents"
+                },
+                "example": [
+                  {
+                    "seq": 1,
+                    "firm": "demo",
+                    "actor": "maker1",
+                    "action_code": "CREATED",
+                    "ref": "22ab7728553d423897016bce2762ab68",
+                    "reason": "1f2357e528ffc137aaf2ee358930127fc3fbd2fcb589e6ff108a77e41acc670d",
+                    "ts": 1800000000
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "500": {
+            "description": "Beklenmeyen servis hatası. POST sonucunu aynı istek anahtarıyla kontrol edin."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "risk"
+        ]
+      }
+    },
+    "/v1/reconciliations": {
+      "get": {
+        "operationId": "listUnknown",
+        "summary": "Sonucu belirsiz işlemler",
+        "description": "İşlem kimliğine göre artan sırada en fazla 100 kayıt. Sonraki sayfa için son kimliği afterId olarak verin.",
+        "x-roles": [
+          "risk"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "afterId",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Başarılı",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reconciliations"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/v1/reconciliations/{id}": {
+      "post": {
+        "operationId": "requestReconciliation",
+        "summary": "Durum sorgusunu öne al",
+        "description": "Yalnız UNKNOWN için. Aynı emir için 30 saniye bekleme. Fon serbest bırakmaz, yeniden göndermez. Firma donmuşken kullanılabilir.",
+        "x-roles": [
+          "risk"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Başarılı",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryQueued"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Http413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/v1/alerts": {
+      "get": {
+        "operationId": "openAlerts",
+        "summary": "Öncelikli açık firma alarmları",
+        "description": "Öncelikli açık firma alarmları",
+        "x-roles": [
+          "risk"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Başarılı",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alerts"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/v1/alerts/{id}/ack": {
+      "post": {
+        "operationId": "acknowledgeAlert",
+        "summary": "Alarmı gördüğünü kaydet",
+        "description": "Alarmı gördüğünü kaydet",
+        "x-roles": [
+          "risk"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Freeze"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Başarılı",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Acknowledged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Http413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/v1/unfreeze-requests": {
+      "post": {
+        "operationId": "requestUnfreeze",
+        "summary": "Dondurma kaldırma talebi oluştur",
+        "description": "Dondurma kaldırma talebi oluştur",
+        "x-roles": [
+          "risk"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Freeze"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Başarılı",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnfreezeRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Http413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/v1/unfreeze-requests/{id}": {
+      "get": {
+        "operationId": "getUnfreeze",
+        "summary": "Dondurma kaldırma durumunu oku",
+        "description": "Dondurma kaldırma durumunu oku",
+        "x-roles": [
+          "risk",
+          "checker"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Başarılı",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnfreezeRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/v1/unfreeze-requests/{id}/decisions": {
+      "post": {
+        "operationId": "decideUnfreeze",
+        "summary": "MFA ile dondurma kaldırma kararı",
+        "description": "Talep sahibinden ayrı iki farklı kişi 900 saniye içinde onaylamalı. Karar tokenı istek özetine ve karara bağlı olmalıdır.",
+        "x-roles": [
+          "checker"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Başarılı",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnfreezeRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Http413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Network": {
+        "type": "string",
+        "enum": [
+          "bitcoin",
+          "dogecoin",
+          "ethereum",
+          "avalanche-c",
+          "solana",
+          "litecoin",
+          "cardano"
+        ]
+      },
+      "Id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "Digest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "Komut metninin küçük harfli SHA-256 özeti."
+      },
+      "Networks": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "network",
+            "asset"
+          ],
+          "properties": {
+            "network": {
+              "$ref": "#/components/schemas/Network"
+            },
+            "asset": {
+              "type": "string",
+              "enum": [
+                "BTC",
+                "DOGE",
+                "ETH",
+                "AVAX",
+                "SOL",
+                "LTC",
+                "ADA"
+              ]
+            }
+          }
+        }
+      },
+      "WalletRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "network"
+        ],
+        "properties": {
+          "network": {
+            "$ref": "#/components/schemas/Network"
+          }
+        }
+      },
+      "Wallet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "state",
+          "digest",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "UNKNOWN",
+              "ACTIVE",
+              "EXPIRED"
+            ]
+          },
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "payload": {
+            "type": "string",
+            "contentMediaType": "application/json",
+            "description": "Komutun JSON metni. Özet hesaplarken yeniden serileştirmeden UTF-8 baytlarını kullanın."
+          }
+        }
+      },
+      "Transfer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "state",
+          "digest",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "READY",
+              "UNKNOWN",
+              "SETTLED",
+              "EXPIRED",
+              "REJECTED"
+            ]
+          },
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "payload": {
+            "type": "string",
+            "contentMediaType": "application/json",
+            "description": "Komutun JSON metni. Özet hesaplarken yeniden serileştirmeden UTF-8 baytlarını kullanın."
+          }
+        }
+      },
+      "TransferRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "network",
+          "wallet",
+          "destination",
+          "amount_atomic"
+        ],
+        "properties": {
+          "network": {
+            "$ref": "#/components/schemas/Network"
+          },
+          "wallet": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "destination": {
+            "type": "string",
+            "maxLength": 96,
+            "description": "Kurum politikasında izin verilen hedef takma adı."
+          },
+          "amount_atomic": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,34}$",
+            "description": "Ücret hariç atomik tutar."
+          }
+        }
+      },
+      "Decision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "digest",
+          "decision"
+        ],
+        "properties": {
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject"
+            ]
+          }
+        }
+      },
+      "Balance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "network",
+          "available_atomic",
+          "units_atomic",
+          "version",
+          "observed_at"
+        ],
+        "properties": {
+          "network": {
+            "$ref": "#/components/schemas/Network"
+          },
+          "available_atomic": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,35})$",
+            "description": "Atomik birim cinsinden tam sayı metni."
+          },
+          "units_atomic": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,35})$",
+            "description": "Atomik birim cinsinden tam sayı metni."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "observed_at": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Unix zamanı, saniye."
+          }
+        }
+      },
+      "Freeze": {
+        "type": "object",
+        "additionalProperties": false,
+        "maxProperties": 0
+      },
+      "Frozen": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "frozen"
+        ],
+        "properties": {
+          "frozen": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "AuditEvents": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "seq",
+            "firm",
+            "actor",
+            "action_code",
+            "ref",
+            "reason",
+            "ts"
+          ],
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "firm": {
+              "type": "string"
+            },
+            "actor": {
+              "type": "string"
+            },
+            "action_code": {
+              "type": "string"
+            },
+            "ref": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ts": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "description": "Unix zamanı, saniye."
+            }
+          }
+        },
+        "maxItems": 100
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Reconciliation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "network",
+          "digest",
+          "dispatched",
+          "retry_at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "wallet",
+              "transfer"
+            ]
+          },
+          "network": {
+            "$ref": "#/components/schemas/Network"
+          },
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "dispatched": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "retry_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Reconciliations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Reconciliation"
+        },
+        "maxItems": 100
+      },
+      "StatusRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "digest"
+        ],
+        "properties": {
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          }
+        }
+      },
+      "QueryQueued": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "state",
+          "queued"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN"
+            ]
+          },
+          "queued": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "UnfreezeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "state",
+          "digest",
+          "created",
+          "expires_at",
+          "requester",
+          "approvals"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "EXPIRED",
+              "INVALIDATED",
+              "REJECTED",
+              "APPLIED"
+            ]
+          },
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expires_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requester": {
+            "type": "string"
+          },
+          "approvals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          }
+        }
+      },
+      "OpenAlert": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "ref",
+          "created"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "code": {
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Alerts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OpenAlert"
+        },
+        "maxItems": 100
+      },
+      "Acknowledged": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "acknowledged"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "acknowledged": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      }
+    },
+    "parameters": {
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Id"
+        }
+      },
+      "Signature": {
+        "name": "X-Signature",
+        "required": true,
+        "description": "Güvenilir imzacı firma ve aktörle eşleşmeli. İmza biçimini kurulu doğrulayıcı belirler.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[!-~]+$",
+          "maxLength": 8192,
+          "not": {
+            "pattern": ","
+          }
+        },
+        "in": "header"
+      },
+      "Key": {
+        "name": "Idempotency-Key",
+        "required": true,
+        "description": "Firma kapsamında benzersiz istek anahtarı. Tekrarda aynı gövdeyi ve alan sırasını koruyun.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{12,80}$"
+        },
+        "in": "header"
+      }
+    },
+    "responses": {
+      "Http400": {
+        "description": "Başlıklar, alanlar veya istek gövdesi geçersiz.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "AMBIGUOUS_HEADERS"
+            }
+          }
+        }
+      },
+      "Http401": {
+        "description": "Token, karar kanıtı veya imza eksik ya da geçersiz.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "TOKEN_REQUIRED"
+            }
+          }
+        }
+      },
+      "Http403": {
+        "description": "Rol, imzacı, ağ yetkisi veya kişi ayrılığı koşulu sağlanmadı.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "ROLE"
+            }
+          }
+        }
+      },
+      "Http404": {
+        "description": "Bu firmada uygun kayıt yok.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "NOT_FOUND"
+            }
+          }
+        }
+      },
+      "Http409": {
+        "description": "Durum, özet, limit, bakiye, bütünlük veya tekrar anahtarı uyuşmazlığı.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "KEY_CONFLICT"
+            }
+          }
+        }
+      },
+      "Http413": {
+        "description": "İçerik uzunluğu belirtilmemiş, aktarım kodlaması kullanılmış veya 4096 bayt aşılmış.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "INVALID_LENGTH"
+            }
+          }
+        }
+      },
+      "Http415": {
+        "description": "İçerik türü veya kodlama desteklenmiyor.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "JSON_ONLY"
+            }
+          }
+        }
+      },
+      "Http429": {
+        "description": "Dakikalık işlem sınırı aşıldı.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "VELOCITY"
+            }
+          }
+        }
+      },
+      "Http503": {
+        "description": "Kimlik, denetim, imza veya sağlayıcı servisi hazır değil ya da bakiye doğrulanamadı.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "IDENTITY_UNAVAILABLE"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+spring:
+  task.scheduling.pool.size: 4
+  application.name: custody-proxy
+  datasource:
+    url: ${CUSTODY_DB_URL}
+    username: ${CUSTODY_DB_USER}
+    password: ${CUSTODY_DB_PASSWORD}
+  jackson:
+    deserialization.fail-on-unknown-properties: true
+    deserialization.fail-on-trailing-tokens: true
+    parser.strict-duplicate-detection: true
+  flyway.clean-disabled: true
+  rabbitmq:
+    listener.simple.prefetch: 1
+    listener.simple.concurrency: 1
+    listener.simple.max-concurrency: 1
+    listener.simple.missing-queues-fatal: true
+  kafka:
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+server:
+  address: ${CUSTODY_BIND:127.0.0.1}
+  error:
+    include-message: never
+    include-stacktrace: never
+custody:
+  bridge:
+    enabled: false
+    poll-ms: 500
+  dispatch.enabled: false
+  reconcile.enabled: false
