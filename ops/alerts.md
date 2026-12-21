@@ -8,6 +8,6 @@ AlertsMonitor her 15 saniyede bir tarama yapar. Önerilen başlangıç değerler
 - custody.siem günlük kanalında yalnız id, code ve created bulunur. Günlük çağrısı sonrası logged_at yazılır. Süreç kesintisinde ikinci kayıt mümkündür. Toplayıcı alarm kimliği ile tekilleştirmelidir. Yerel günlük yazımı harici alıcı teyidi sağlamaz. Toplayıcı arızasında kalıcı ops_alert kayıtlarından karşılaştırma yapın.
 - UNKNOWN_TIMEOUT için gönderimi tekrarlamayın. Yetkili mutabakat akışında sağlayıcı kanıtını doğrulayın. Kanıt eksikse blokajı koruyup operasyon sorumlusuna eskale edin. Geciken kuyruk ve arşiv için kaynak işlem ile kayıtları eşleştirin. Karantina gövdesini uygulama günlüklerine taşımayın.
 
-Kurum ekibi alıcı, müdahale süresi, muhafaza ve eskalasyon politikasını tanımlamalı. İzole testte bir olayın kalıcı kayıtta tekilleştiğini ve toplayıcıya ulaştığını doğrulamalı. Bu sürüm harici mesaj göndermez.
+Kurum ekibi alıcı, müdahale süresi, muhafaza ve eskalasyon politikasını tanımlamalı. İzole testte bir olayın kalıcı kayıtta tekilleştiğini ve toplayıcıya ulaştığını doğrulamalı. Harici teslim varsayılan olarak kapalıdır. [SIEM kurulumu](siem.md) ayrı yapılır.
 
-Kritik denetim olayları için HELD ve BLOCKED kuyruğundan ayrı tarama kotası vardır. FROZEN, UNFROZEN, UNKNOWN_TIMEOUT ve ANOMALY kayıtları listeleme ve günlük aktarımında önceliklidir.
+Kritik denetim olayları için HELD ve BLOCKED kuyruğundan ayrı tarama kotası vardır. BOOK_BREAK, FROZEN, UNFROZEN, UNKNOWN_TIMEOUT ve ANOMALY kayıtları listeleme ve günlük aktarımında önceliklidir.

@@ -20,6 +20,9 @@ class ControlsIT {
     @Autowired Ledger ledger;
     @Autowired RegistryAuthority registry;
     @Autowired Environment env;
+    @Test void adminRoleCannotServeProduction(){
+        assertThrows(IllegalStateException.class,()->new RuntimeBoundary(ledger.db).afterSingletonsInstantiated());
+    }
     @Test void identityAndRevocation(){
         var f=UUID.randomUUID().toString();
         var a=new Actor(f,"maker","maker","owner");
@@ -65,7 +68,38 @@ class ControlsIT {
         assertThrows(ResponseStatusException.class,()->archive.requireArchived(op));
         Files.writeString(file,saved);
         archive.requireArchived(op);
-        for(String table:new String[]{"audit_event","audit_receipt"}){
+        var pair=java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var config=new org.springframework.mock.env.MockEnvironment()
+            .withProperty("custody.audit.archive-id","test-a")
+            .withProperty("custody.audit.verifier-keys",java.util.Base64.getEncoder().encodeToString(pair.getPublic().getEncoded()))
+            .withProperty("custody.audit.retention-days","365");
+        var locked=new AuditArchive(db,ledger.tx,ledger.clock,config,dir.toString());
+        assertEquals("RETENTION_UNVERIFIED",assertThrows(ResponseStatusException.class,
+            ()->locked.requireArchived(op)).getReason());
+        var alerts=new AlertsMonitor(ledger,300,1,dir.toString());
+        alerts.scan();
+        String object=UUID.randomUUID().toString(),digest=Ledger.hash(saved);
+        long at=ledger.now(),until=at+366L*86400;
+        db.update("insert into retention_proof values(?,?,?,?,?)",seq,digest,object,at,until);
+        assertThrows(ResponseStatusException.class,()->locked.requireArchived(op));
+        var signer=java.security.Signature.getInstance("Ed25519");
+        signer.initSign(pair.getPrivate());
+        signer.update(RetentionVerifier.message("test-a",seq,digest,object,at,until));
+        String signature=java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(signer.sign());
+        db.update("insert into retention_signature values(?,?,?)",seq,RetentionVerifier.id(pair.getPublic()),signature);
+        locked.requireArchived(op);
+        var wrong=new AuditArchive(db,ledger.tx,ledger.clock,config.withProperty("custody.audit.archive-id","test-b"),dir.toString());
+        assertThrows(ResponseStatusException.class,()->wrong.requireArchived(op));
+        var alertSql="select count(*) from ops_alert where source_key=? and code='RETENTION_DELAY'";
+        alerts.review(locked,ledger.now()+10);
+        assertEquals(0,db.queryForObject(alertSql,Integer.class,"proof/"+seq));
+        alerts.review(wrong,ledger.now()+10);
+        alerts.review(wrong,ledger.now()+10);
+        assertEquals(1,db.queryForObject(alertSql,Integer.class,"proof/"+seq));
+        var longer=new AuditArchive(db,ledger.tx,ledger.clock,config.withProperty("custody.audit.archive-id","test-a")
+            .withProperty("custody.audit.retention-days","367"),dir.toString());
+        assertThrows(ResponseStatusException.class,()->longer.requireArchived(op));
+        for(String table:new String[]{"audit_event","audit_receipt","retention_proof","retention_signature"}){
             for(String sql:new String[]{"delete from "+table+" where seq=?","update "+table+" set seq=seq where seq=?"})
                 assertThrows(DataAccessException.class,()->db.update(sql,seq));
         }

@@ -31,6 +31,18 @@ class ProxyApi {
         require(body.isObject() && body.size()==names.length,400,"FIELDS");
         for(String key:names) require(body.path(key).isTextual(),400,"FIELDS");
     }
+    @GetMapping("/wallets/{id}/reconciliation")
+    Object books(@AuthenticationPrincipal Actor a,@PathVariable String id){
+        check(a,"risk",l.json.createObjectNode());
+        l.get(a.firm(),id,"wallet");
+        return new DailyBooks(l).status(id);
+    }
+    @PostMapping("/wallets/{id}/reconciliation")
+    Object reconcileBooks(@AuthenticationPrincipal Actor a,@PathVariable String id,
+                          @RequestHeader("Idempotency-Key") String k,@RequestBody JsonNode body){
+        check(a,"risk",body);
+        return l.write(a,k,"reconcile/books/"+id,body,()->()->new DailyBooks(l).run(a,id));
+    }
     @GetMapping("/networks")
     Object networks(@AuthenticationPrincipal Actor a){
         return l.db.queryForList("select network from policy where firm=? order by network",String.class,a.firm())

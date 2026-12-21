@@ -1,12 +1,14 @@
 # Proxy işletim ve sürüm geçişi
 
+0.11 için [zorunlu üretim kontrolleri ve geçiş](assurance.md) geçerlidir.
+
 Bu işlemler kurum içi test planıdır. Canlı dağıtım yapılmadı. Gerçek fonlar için onay verilmedi.
 
 ## Geçiş sırası
 
 1. Yeni yazma trafiğini durdurun ve tüm göndericileri kapatın. Başlamış gönderimler geri alınamaz. Açık işlem, onay, rezervasyon, karantina ve bekleyen yayın sayılarını kayıt altına alın. Yedek ve bağımsız arşiv makbuzlarını saklayın.
 2. 0.5.0 sürümünde CREATED satırları komut özeti taşımıyor. Eski PENDING veya READY emirleri 0.6.0 arşiv denetimini karşılamaz. Eski işlemleri mutabakata alın. Gönderilmemiş işlemlerde ret veya süre dolumunu doğrulayın. Gerekirse yeni işlem ve yeni onaylar alın. UNKNOWN durumundaki kaydı yeniden göndermeyin. Durumu özgün kimlik ve sağlayıcı kanıtı ile kesinleştirin. Eski kayıtlara geriye dönük onay veya makbuz üretmeyin.
-3. Ayrı şema sahibiyle PostgreSQL Flyway V4–V10 geçişlerini çalıştırın. Uygulama rolü şema veya tablo sahibi olmamalı. Rol, başka yönetici rollerinden yetki devralmamalı. Sadece yeni ve ayrılmış veritabanındaki yeni bir uygulama rolüne [örnek yetkiler](runtime-grants.sql) verin. Bu betik eski yetkileri kaldırmaz. Gerçek çalıştırma rolünde Flyway'i kapatın veya ayrı geçiş kimliği kullanın. Oturum açma sırlarını SQL dosyasına yazmayın.
+3. Ayrı şema sahibiyle PostgreSQL Flyway V4–V16 geçişlerini çalıştırın. Uygulama rolü şema veya tablo sahibi olmamalı. Rol, başka yönetici rollerinden yetki devralmamalı. Sadece yeni ve ayrılmış veritabanındaki yeni bir uygulama rolüne [örnek yetkiler](runtime-grants.sql) verin. Bu betik eski yetkileri kaldırmaz. Gerçek çalıştırma rolünde Flyway'i kapatın veya ayrı geçiş kimliği kullanın. Oturum açma sırlarını SQL dosyasına yazmayın.
 4. Geri dönüş ihtiyacında trafiği ve gönderimi kapalı tutun. Yeni işlemler başladıysa eski yedeği doğrudan devreye almayın. Dış mali etkiler, arşivler, gelen mesajlar ve bekleyen yayınları önce uzlaştırın. Onaylı geri yüklemeyi ayrı veritabanında doğrulayın. Karma sürümlü göndericileri aynı anda açmayın.
 
 ## Üretim profili
@@ -23,12 +25,12 @@ Bu işlemler kurum içi test planıdır. Canlı dağıtım yapılmadı. Gerçek 
 
 [İzleme sorguları](monitor.sql) salt okunur izleme rolü içindir. Kuruma özel eşikler belirlenene kadar arşiv uyuşmazlığı, yetki dışı erişim, donma ve karantina olaylarını inceleyin. Bekleyen arşiv, UNKNOWN ve yayın kuyruğunun en eski yaşını izleyin. Operasyon sorumlusu alarm alıcısını, müdahale süresini, kurtarma süresini ve kabul edilen veri kaybını onaylamalıdır. Bildirim gönderimi yapılandırılmadı.
 
-`./ops/verify-recovery.sh` ayrı boş test kümesi kurar. Sentetik işlemin sağlayıcı makbuzu veritabanının dışında tutulur. İlk JVM yanıt kaybı ile UNKNOWN bırakır. On altı tablonun sıralı içerikleri karşılaştırılır. İkinci JVM geri yüklenmiş veritabanından aynı emri status ile tamamlar. Bu senaryo gerçek Vault, WORM kurumu, broker geri yüklemesi veya kurumun RTO/RPO hedeflerini doğrulamaz.
+`./ops/verify-recovery.sh` ayrı boş test kümesi kurar. Sentetik işlemin sağlayıcı makbuzu veritabanının dışında tutulur. İlk JVM yanıt kaybı ile UNKNOWN bırakır. Public şemasındaki tüm tablolar, diziler ve denetim dosyaları [kurtarma kılavuzuna](recovery.md) göre karşılaştırılır. İkinci JVM geri yüklenmiş veritabanından aynı emri status ile tamamlar. Bu senaryo gerçek Vault, WORM kurumu, broker geri yüklemesi veya kurumun RTO/RPO hedeflerini doğrulamaz.
 
 ## Paket denetimi
 
 ```sh
-java ops/VerifyPackage.java target/custody-proxy-0.8.0.jar ops/libraries.sha256
+java ops/VerifyPackage.java target/custody-proxy-0.11.0.jar ops/libraries.sha256
 ```
 
 Önceki denetimdeki 60 kütüphaneyi yeni JAR ile karşılaştırır. Bilinmeyen bağımlılıkta işlemi durdurur. Temel listenin bütünlüğünü bağımsız ve yetkili sürüm deposunda koruyun. Listeyi yeni çıktıdan otomatik güncellemeyin. Yayın anahtarı, imzalı köken ve kurumsal bağımlılık değerlendirmesi ayrıca gerekir.

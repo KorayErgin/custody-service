@@ -38,6 +38,7 @@ class ReservationIT {
     static class Provider implements VaultPort {
         final Map<String,AtomicInteger> attempts=new ConcurrentHashMap<>();
         final Map<String,Command> accepted=new ConcurrentHashMap<>();
+        final Set<String> immediate=ConcurrentHashMap.newKeySet();
         final Set<String> rejected=ConcurrentHashMap.newKeySet();
         final Set<String> confirmed=ConcurrentHashMap.newKeySet();
 
@@ -53,6 +54,7 @@ class ReservationIT {
         public Result submit(Command c){
             attempts.computeIfAbsent(c.id(),id->new AtomicInteger()).incrementAndGet();
             accepted.putIfAbsent(c.id(),c);
+            if(immediate.contains(c.id()))return new Result(c,"SETTLED",2L);
             throw new ReplyLost();
         }
         public Result status(Command c){
@@ -230,5 +232,171 @@ class ReservationIT {
         assertEquals("BALANCE_UNVERIFIED",assertThrows(ResponseStatusException.class,()->available(w)).getReason());
         provider.confirmed.add(w.id());
         assertEquals(BigInteger.valueOf(39),available(w));
+    }
+
+    @Test void dailyCloseBlocksBothStagesAndRequiresExactEvidence(){
+        Wallet w=open("bitcoin");
+        var op=ready(w);
+        var books=new DailyBooks(ledger);
+        var risk=new Actor(w.firm(),"risk","risk","risk");
+        var db=ledger.db;
+        var day=java.time.LocalDate.of(2026,12,20);
+        var book=Ledger.hash("book");
+        var providerProof=Ledger.hash("provider");
+        ledger.booksEnabled=true;
+        try {
+            assertEquals("BOOK_HOLD",assertThrows(ResponseStatusException.class,()->dispatcher.process(op)).getReason());
+            assertEquals("BOOK_HOLD",assertThrows(ResponseStatusException.class,()->request(w,"new-transfer-key",1)).getReason());
+            assertEquals("SCOPE_REQUIRED",books.run(risk,w.id()).path("reason").asText());
+            db.update("insert into book_scope values(?,?,100,1)",w.id(),day);
+            assertThrows(org.springframework.dao.DataAccessException.class,()->db.update("""
+                update book_result set reason='MATCH',actual=100,expected=100,provider_version=1,evidence=?
+                where wallet=? and business_day=?
+                """,Ledger.hash("fake-close"),w.id(),day));
+            assertEquals("CLOSE_MISSING",books.run(risk,w.id()).path("reason").asText());
+            db.update("insert into book_close values(?,?,100,0,1,?)",w.id(),day,book);
+            db.update("insert into provider_close values(?,?,99,1,?)",w.id(),day,providerProof);
+            assertEquals("BALANCE_MISMATCH",books.run(risk,w.id()).path("reason").asText());
+            db.update("update provider_close set units=100 where wallet=?",w.id());
+            assertTrue(books.run(risk,w.id()).path("current").asBoolean());
+            assertEquals("ANOMALY_CONFIG",assertThrows(ResponseStatusException.class,()->dispatcher.process(op)).getReason());
+            db.update("insert into risk_profile values(?,'bitcoin',1,5,3,5,3,9,false)",w.firm());
+            assertEquals("ANOMALY_PROFILE_CHANGED",assertThrows(ResponseStatusException.class,()->dispatcher.process(op)).getReason());
+            assertFalse(provider.attempts.containsKey(op.id()));
+        } finally {ledger.booksEnabled=false;}
+    }
+    @Test void dailyCloseMatchesSettlementsFeesAndCredits(){
+        Wallet w=open("bitcoin");
+        var op=ready(w);
+        assertThrows(ReplyLost.class,()->dispatcher.process(op));
+        var db=ledger.db;
+        var day=java.time.LocalDate.of(2026,12,21);
+        var next=new Ledger(db,ledger.tx,ledger.json,Clock.fixed(NOW.plusSeconds(86400),ZoneOffset.UTC),ledger.ports,ledger.archive);
+        next.booksEnabled=true;
+        var books=new DailyBooks(next);
+        var risk=new Actor(w.firm(),"risk","risk","risk");
+        db.update("insert into book_scope values(?,?,100,1)",w.id(),day);
+        db.update("insert into book_close values(?,?,42,3,2,?)",w.id(),day,Ledger.hash("book"));
+        db.update("insert into provider_close values(?,?,42,2,?)",w.id(),day,Ledger.hash("provider"));
+        assertEquals("UNRESOLVED",books.run(risk,w.id()).path("reason").asText());
+        dispatcher.process(ledger.get(w.firm(),op.id(),"transfer"));
+        assertEquals("DEBIT_MISMATCH",books.run(risk,w.id()).path("reason").asText());
+        db.update("update book_close set provider_version=1,closing=100,credits=0 where wallet=?",w.id());
+        db.update("update provider_close set provider_version=1,units=100 where wallet=?",w.id());
+        assertEquals("STALE_CLOSE",books.run(risk,w.id()).path("reason").asText());
+        db.update("update book_close set provider_version=2,closing=42,credits=3 where wallet=?",w.id());
+        db.update("update provider_close set provider_version=2,units=42 where wallet=?",w.id());
+        db.update("insert into book_debit values(?,?,?,?,60,2)",op.id(),w.id(),day,op.digest());
+        assertEquals("DEBIT_MISMATCH",books.run(risk,w.id()).path("reason").asText());
+        db.update("update book_debit set actual_fee=1 where operation_id=?",op.id());
+        books.scan();
+        assertEquals("MATCH",books.status(w.id()).path("reason").asText());
+        assertThrows(ResponseStatusException.class,()->DailyBooks.verifyBalance(next,w.id(),1,BigInteger.valueOf(100)));
+        assertThrows(ResponseStatusException.class,()->DailyBooks.verifyBalance(next,w.id(),2,BigInteger.valueOf(43)));
+        assertThrows(org.springframework.dao.DataAccessException.class,()->
+            db.update("update book_close set closing=10 where wallet=?",w.id()));
+        var other=ready(open("bitcoin"));
+        assertThrows(org.springframework.dao.DataAccessException.class,()->
+            db.update("insert into book_debit values(?,?,?,?,60,1)",other.id(),w.id(),day,other.digest()));
+        assertEquals("42",books.status(w.id()).path("expected_atomic").asText());
+        assertEquals(1,db.queryForObject("select count(*) from audit_event where ref=? and action_code='BOOK_MATCH'",Integer.class,w.id()));
+    }
+
+    private JsonNode closeDay(Ledger at,Wallet w,String key){
+        var actor=new Actor(w.firm(),"risk","risk","operator");
+        return at.write(actor,key,"reconcile/books/"+w.id(),at.json.createObjectNode(),
+            ()->()->new DailyBooks(at).run(actor,w.id()));
+    }
+
+    @ParameterizedTest(name="{0} approved transfer, mismatch, repair, idle close")
+    @ValueSource(strings={"bitcoin","dogecoin","ethereum","avalanche-c","solana","litecoin","cardano"})
+    void fullCycleWithRiskAndBooks(String network){
+        Wallet w=open(network);
+        var db=ledger.db;
+        var day=NOW.atZone(ZoneOffset.UTC).toLocalDate();
+        db.update("insert into risk_profile values(?,?,1,5,3,5,3,9,false)",w.firm(),network);
+        db.update("insert into book_scope values(?,?,100,1)",w.id(),day);
+        ledger.booksEnabled=true;
+        try {
+            var op=ready(w);
+            assertNotEquals("default-v1",ledger.parse(op.payload()).path("riskProfile").asText("default-v1"));
+            assertEquals(BigInteger.valueOf(39),available(w));
+            provider.immediate.add(op.id());
+            dispatcher.process(op);
+            var done=ledger.get(w.firm(),op.id(),"transfer");
+            assertEquals("SETTLED",done.state());
+            dispatcher.process(done);
+            assertEquals(1,provider.attempts.get(op.id()).get());
+            provider.confirmed.add(w.id());
+            assertEquals(BigInteger.valueOf(39),available(w));
+            var later=new Ledger(db,ledger.tx,ledger.json,Clock.fixed(NOW.plusSeconds(172800),ZoneOffset.UTC),
+                ledger.ports,ledger.archive);
+            later.booksEnabled=true;
+            db.update("insert into book_close values(?,?,39,0,2,?)",w.id(),day,Ledger.hash("book"+w.id()));
+            db.update("insert into book_debit values(?,?,?,?,60,1)",op.id(),w.id(),day,op.digest());
+            db.update("insert into provider_close values(?,?,38,2,?)",w.id(),day,Ledger.hash("wrong"+w.id()));
+            var broken=closeDay(later,w,"close-mismatch-1");
+            assertEquals("BALANCE_MISMATCH",broken.path("reason").asText());
+            assertEquals("39",broken.path("expected_atomic").asText());
+            assertEquals("38",broken.path("provider_atomic").asText());
+            assertEquals("BOOK_HOLD",assertThrows(ResponseStatusException.class,()->DailyBooks.guard(later,w.id())).getReason());
+            db.update("update provider_close set units=39,evidence_digest=? where wallet=?",Ledger.hash("fixed"+w.id()),w.id());
+            assertEquals(broken.toString(),closeDay(later,w,"close-mismatch-1").toString());
+            var fixed=closeDay(later,w,"close-repaired-2");
+            assertEquals("MATCH",fixed.path("reason").asText());
+            assertFalse(fixed.path("current").asBoolean(true));
+            assertThrows(ResponseStatusException.class,()->DailyBooks.guard(later,w.id()));
+            db.update("insert into book_close values(?,?,39,0,2,?)",w.id(),day.plusDays(1),Ledger.hash("idle"+w.id()));
+            db.update("insert into provider_close values(?,?,39,2,?)",w.id(),day.plusDays(1),Ledger.hash("zero"+w.id()));
+            assertTrue(closeDay(later,w,"close-idle-3").path("current").asBoolean());
+            DailyBooks.guard(later,w.id());
+            assertEquals(1,db.queryForObject("select count(*) from audit_event where ref=? and action_code='BOOK_BREAK'",
+                Integer.class,w.id()));
+            assertEquals(2,db.queryForObject("select count(*) from book_result where wallet=? and reason='MATCH'",
+                Integer.class,w.id()));
+        } finally {ledger.booksEnabled=false;}
+    }
+
+    @Test void checkerRefusalRestoresFundsWithoutSubmit(){
+        var w=open("bitcoin");
+        var order=request(w,"refusal-transfer",60);
+        String id=order.path("id").asText(),digest=order.path("digest").asText();
+        assertEquals(BigInteger.valueOf(39),available(w));
+        var actor=checker(w,"first");
+        var body=ledger.json.createObjectNode().put("digest",digest).put("decision","reject");
+        var refusal=ledger.write(actor,"refusal-decision","decision/"+id,body,
+            ()->()->ledger.decide(actor,id,digest,"reject"));
+        assertEquals("REJECTED",refusal.path("state").asText());
+        dispatcher.process(ledger.get(w.firm(),id,"transfer"));
+        assertFalse(provider.attempts.containsKey(id));
+        assertEquals(BigInteger.valueOf(100),available(w));
+        assertEquals("STALE",assertThrows(ResponseStatusException.class,()->
+            ledger.decide(checker(w,"second"),id,digest,"approve")).getReason());
+    }
+
+    @Test void dispatchParallelAcrossFirmsButOrderedWithinEach() {
+        var a=open("bitcoin");
+        var b=open("litecoin");
+        var first=ready(a);
+        var second=ready(b);
+        var seen=new ConcurrentHashMap<String,List<String>>();
+        var together=new CountDownLatch(2);
+        var worker=new Dispatcher(ledger,authority){
+            @Override void process(Ledger.Op op){
+                var events=seen.computeIfAbsent(op.firm(),k->new CopyOnWriteArrayList<>());
+                if(events.isEmpty()){
+                    together.countDown();
+                    try{assertTrue(together.await(5,TimeUnit.SECONDS));}
+                    catch(InterruptedException e){throw new AssertionError(e);}
+                }
+                events.add(op.id());
+            }
+        };
+        worker.parallelism=2;
+        worker.handle(List.of(first,ledger.get(a.firm(),a.id(),"wallet"),second));
+        assertEquals(List.of(first.id(),a.id()),seen.get(a.firm()));
+        assertEquals(List.of(second.id()),seen.get(b.firm()));
+        worker.parallelism=17;
+        assertThrows(IllegalArgumentException.class,worker::validate);
     }
 }

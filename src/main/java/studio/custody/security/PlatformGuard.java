@@ -31,6 +31,7 @@ final class PlatformGuard extends OncePerRequestFilter {
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private final JwtDecoder decoder;
+    private final boolean requireBinding;
     private final String issuer, audience;
     private final LiveAuthority authority;
     private final SignatureVerifier signatures;
@@ -38,6 +39,12 @@ final class PlatformGuard extends OncePerRequestFilter {
 
     PlatformGuard(JwtDecoder decoder, String issuer, String audience, LiveAuthority authority,
                   SignatureVerifier signatures, ApplicationEventPublisher events) {
+        this(decoder,issuer,audience,authority,signatures,events,false);
+    }
+
+    PlatformGuard(JwtDecoder decoder, String issuer, String audience, LiveAuthority authority,
+                  SignatureVerifier signatures, ApplicationEventPublisher events,boolean requireBinding) {
+        this.requireBinding=requireBinding;
         this.decoder = decoder;
         this.issuer = issuer;
         this.audience = audience;
@@ -75,6 +82,23 @@ final class PlatformGuard extends OncePerRequestFilter {
         } catch (RuntimeException invalid) {
             throw new Denial(401,"INVALID_IDENTITY");
         }
+    }
+
+    // RFC 8705 section 3.1. Only the container's TLS peer certificate is authoritative.
+    private void certificate(HttpServletRequest req, Jwt token) {
+        if(!requireBinding && !token.hasClaim("cnf"))return;
+        Object peer=req.getAttribute("jakarta.servlet.request.X509Certificate");
+        if(req.isSecure() && peer instanceof java.security.cert.X509Certificate[] chain
+                && chain.length>0 && chain[0]!=null && token.getClaims().get("cnf") instanceof Map<?,?> cnf
+                && cnf.size()==1 && cnf.get("x5t#S256") instanceof String thumb){
+            try {
+                byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded());
+                if(Base64.getUrlEncoder().withoutPadding().encodeToString(hash).equals(thumb))return;
+            } catch(java.security.GeneralSecurityException invalid) {
+                throw new Denial(401,"CERTIFICATE_BINDING");
+            }
+        }
+        throw new Denial(401,"CERTIFICATE_BINDING");
     }
 
     private Access.Proof proof(HttpServletRequest req, Jwt jwt, Actor actor) {
@@ -137,6 +161,7 @@ final class PlatformGuard extends OncePerRequestFilter {
                 if (Collections.list(req.getHeaders(name)).size()>1) throw new Denial(400,"AMBIGUOUS_HEADERS");
             }
             Jwt jwt=authenticate(req);
+            certificate(req,jwt);
             actor=new Actor(identifier(jwt,"firm"),identifier(jwt,"sub"),identifier(jwt,"role"),identifier(jwt,"person"));
             String tokenId=identifier(jwt,"jti");
             Access.Proof proof=proof(req,jwt,actor);

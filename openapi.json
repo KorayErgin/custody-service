@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Cold Custody Proxy",
-    "version": "0.8.0",
-    "description": "Kurum içi platform API’si. Üretimde karşılıklı TLS gerekir. Tüm çağrılarda Bearer JWT zorunludur. JWT iss, aud, sub, firm, person, role, jti, iat ve exp içerir. Azami ömür 900 saniyedir. Karar tokenı yalnız decisions yolunda kullanılır. POST için Content-Length, X-Signature ve Idempotency-Key zorunludur. UTF-8 JSON gövdesi en fazla 4096 bayttır. Aynı aktör ve istek tekrarında ilk yanıt döner. Durum için GET kullanın. HTTP 200 emrin kesinleştiğini göstermez. Örnekler sentetiktir."
+    "version": "0.11.0",
+    "description": "Kurum içi platform API’si. Üretimde karşılıklı TLS ve istemci sertifikasına bağlı JWT (cnf.x5t#S256) gerekir. Tüm çağrılarda Bearer JWT zorunludur. JWT iss, aud, sub, firm, person, role, jti, iat ve exp içerir. Azami ömür 900 saniyedir. Karar tokenı yalnız decisions yolunda kullanılır. POST için Content-Length, X-Signature ve Idempotency-Key zorunludur. UTF-8 JSON gövdesi en fazla 4096 bayttır. Aynı aktör ve istek tekrarında ilk yanıt döner. Durum için GET kullanın. HTTP 200 emrin kesinleştiğini göstermez. Örnekler sentetiktir."
   },
   "security": [
     {
@@ -1104,6 +1104,138 @@
           }
         }
       }
+    },
+    "/v1/wallets/{id}/reconciliation": {
+      "get": {
+        "operationId": "getDailyBooks",
+        "summary": "Son mutabakatı getir",
+        "description": "Son mutabakatı getir. Yalnız risk rolü.",
+        "x-roles": [
+          "risk"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Başarılı",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyBooks"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Http413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "checkDailyBooks",
+        "summary": "Sıradaki UTC kapanışını kontrol et",
+        "description": "Sıradaki UTC kapanışını kontrol et. Yalnız risk rolü.",
+        "x-roles": [
+          "risk"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Freeze"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Başarılı",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyBooks"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Http413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1577,6 +1709,52 @@
           "acknowledged": {
             "type": "boolean",
             "const": true
+          }
+        }
+      },
+      "DailyBooks": {
+        "type": "object",
+        "required": [
+          "wallet",
+          "enabled",
+          "current"
+        ],
+        "properties": {
+          "wallet": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "next_day": {
+            "type": "string",
+            "format": "date"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "expected_atomic": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_atomic": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checked_at": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       }

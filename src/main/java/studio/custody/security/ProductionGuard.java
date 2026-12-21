@@ -35,9 +35,12 @@ final class ProductionGuard implements BeanFactoryPostProcessor, EnvironmentAwar
         https("custody.security.issuer");
         https("custody.security.jwk-set-uri");
         require(!env.getProperty("custody.security.audience","").isBlank(),"audience");
+        require(!env.getProperty("spring.flyway.enabled",Boolean.class,true),"separate schema migration");
+        require(env.getProperty("custody.books.enabled",Boolean.class,false), "daily books");
         unique(factory, LiveAuthority.class);
         unique(factory, SignatureVerifier.class);
         if (env.getProperty("custody.dispatch.enabled",Boolean.class,false)) {
+            require(env.getProperty("custody.siem.enabled",Boolean.class,false), "SIEM");
             unique(factory, DispatchAuthority.class);
             unique(factory, VaultPort.class);
         }

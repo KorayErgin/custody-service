@@ -34,5 +34,7 @@ custody:
   bridge:
     enabled: false
     poll-ms: 500
+  books.enabled: false
+  siem.enabled: false
   dispatch.enabled: false
   reconcile.enabled: false

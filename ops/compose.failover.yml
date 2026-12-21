@@ -1,0 +1,40 @@
+services:
+  primary:
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      POSTGRES_PASSWORD: ${DRILL_ADMIN:?}
+      DRILL_REPLICA: ${DRILL_REPLICA:?}
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=$$POSTGRES_PASSWORD psql -X -h 127.0.0.1 -U postgres -d postgres -c 'SELECT 1' >/dev/null"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - leader:/var/lib/postgresql/data
+  standby:
+    image: postgres:16-alpine
+    restart: "no"
+    user: postgres
+    environment:
+      PGDATA: /tmp/replica
+      PGPASSFILE: /tmp/.pgpass
+      DRILL_REPLICA: ${DRILL_REPLICA:?}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        echo "primary:5432:replication:replica:$$DRILL_REPLICA" > "$$PGPASSFILE"
+        unset DRILL_REPLICA
+        pg_basebackup -D "$$PGDATA" -R -X stream -c fast -w -d "host=primary user=replica application_name=drill connect_timeout=5 passfile=$$PGPASSFILE"
+        exec postgres -D "$$PGDATA" -c listen_addresses=localhost
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+networks:
+  default:
+    internal: true
+volumes:
+  leader:

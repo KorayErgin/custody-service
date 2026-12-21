@@ -23,6 +23,7 @@ class PlatformGuardTest {
     private final ApplicationEventPublisher emitter=events::add;
     private final AtomicReference<byte[]> captured=new AtomicReference<>();
     private final AtomicReference<Actor> principal=new AtomicReference<>();
+    private boolean binding;
     private JwtDecoder decoder=t->claims().build();
     private LiveAuthority live=(a,jti)->true;
     private SignatureVerifier verifier=r->new Signer("alpha","worker");
@@ -50,13 +51,34 @@ class PlatformGuardTest {
 
     private int run(MockHttpServletRequest request) throws Exception {
         var response=new MockHttpServletResponse();
-        var guard=new PlatformGuard(decoder,"https://local.invalid","studio",live,verifier,emitter);
+        var guard=new PlatformGuard(decoder,"https://local.invalid","studio",live,verifier,emitter,binding);
         guard.doFilter(request,response,(req,res)->{
             principal.set((Actor) SecurityContextHolder.getContext().getAuthentication().getPrincipal());
             captured.set(req.getInputStream().readAllBytes());
             inController.run();
         });
         return response.getStatus();
+    }
+
+    @Test void certificateBoundJwtMustMatchTlsPeer() throws Exception {
+        binding=true;
+        var req=request("GET","/v1/networks");
+        req.setSecure(true);
+        assertEquals(401,run(req));
+        var factory=javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+        factory.init((java.security.KeyStore)null);
+        var cert=((javax.net.ssl.X509TrustManager)factory.getTrustManagers()[0]).getAcceptedIssuers()[0];
+        String thumb=java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+            java.security.MessageDigest.getInstance("SHA-256").digest(cert.getEncoded()));
+        decoder=t->claims().claim("cnf",java.util.Map.of("x5t#S256",thumb)).build();
+        req.addHeader("X-Client-Cert",thumb);
+        assertEquals(401,run(req));
+        req.setAttribute("jakarta.servlet.request.X509Certificate",new java.security.cert.X509Certificate[]{cert});
+        assertEquals(200,run(req));
+        decoder=t->claims().claim("cnf",java.util.Map.of("x5t#S256","x".repeat(43))).build();
+        assertEquals(401,run(req));
+        binding=false;
+        assertEquals(401,run(req));
     }
 
     @Test void tokenAlwaysRequired() throws Exception {

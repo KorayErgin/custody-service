@@ -21,6 +21,8 @@ import static java.nio.file.StandardOpenOption.*;
 final class AuditArchive {
     record Entry(long seq,String firm,String actor,String action,String ref,String reason,long ts){}
     private final Path dir;
+    final long retentionSeconds;
+    final RetentionVerifier retention;
     private final JdbcTemplate db;
     private final TransactionTemplate tx;
     private final Clock clock;
@@ -29,8 +31,13 @@ final class AuditArchive {
     AuditArchive(JdbcTemplate db,TransactionTemplate tx,Clock clock,Environment env,
                  @Value("${custody.audit.directory:}") String directory){
         this.db=db;this.tx=tx;this.clock=clock;
+        long days=env.getProperty("custody.audit.retention-days",Long.class,0L);
+        if(days<0 || days>36500 || (env.matchesProfiles("prod") && days==0))
+            throw new IllegalStateException("Approved audit retention required");
+        retentionSeconds=days*86400;
+        retention=days>0?new RetentionVerifier(env):null;
         dir=directory.isBlank()?null:Path.of(directory);
-        if(dir==null && env.matchesProfiles("prod")) throw new IllegalStateException("Missing audit directory");
+        if(dir==null && (retentionSeconds>0 || env.matchesProfiles("prod"))) throw new IllegalStateException("Missing audit directory");
         if(dir!=null && (!dir.isAbsolute() || !Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS)
                 || !Files.isWritable(dir))) throw new IllegalStateException("Invalid audit directory");
     }
@@ -93,6 +100,11 @@ final class AuditArchive {
                 Ledger.require(!created && e.actor().equals(op.maker()),503,"AUDIT_MISMATCH");
                 created=true;
             }else Ledger.require(expected.remove(e.actor()),503,"AUDIT_MISMATCH");
+            if(retentionSeconds>0){
+                long now=clock.instant().getEpochSecond();
+                Ledger.require(retention.confirmed(db,e.seq(),record.digest(),now,Math.addExact(e.ts(),retentionSeconds)),
+                    503,"RETENTION_UNVERIFIED");
+            }
             Path file=dir.resolve(e.seq()+".json");
             Ledger.require(Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS),503,"AUDIT_MISSING");
             try(var input=Files.newInputStream(file,READ,LinkOption.NOFOLLOW_LINKS)){

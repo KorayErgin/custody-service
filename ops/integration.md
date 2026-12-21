@@ -1,8 +1,10 @@
-# Java proxy 0.8.0 entegrasyon sözleşmesi
+# Java proxy 0.11.0 entegrasyon sözleşmesi
+
+0.11 için [zorunlu üretim kontrolleri ve geçiş](assurance.md) geçerlidir.
 
 ## Trading platformu
 
-[OpenAPI](../openapi.json) proxy için 16 uç tanımlar. Ripple'ın API sözleşmesi ayrıdır. Her çağrı için Bearer JWT, her POST için ayrıca X-Signature ve Idempotency-Key zorunludur.
+[OpenAPI](../openapi.json) proxy için 17 yol tanımlar. Ripple'ın API sözleşmesi ayrıdır. Her çağrı için Bearer JWT, her POST için ayrıca X-Signature ve Idempotency-Key zorunludur.
 
 Önerilen JWS profili kuruma özgü bir seçenek olarak kodlandı. Varsayılan kapalıdır. Kurum bu profili kabul ederse aşağıdaki ayarları harici Spring yapılandırmasına ekleyin. Kullanılan adlar ve yollar örnektir. Farklı bir imza formatı kullanılacaksa JWS seçeneğini kapalı bırakıp tek bir SignatureVerifier sağlayın.
 

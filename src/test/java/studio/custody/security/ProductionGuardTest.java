@@ -10,7 +10,7 @@ class ProductionGuardTest {
     private ApplicationContextRunner base() {
         return new ApplicationContextRunner().withUserConfiguration(ProductionGuard.class)
             .withInitializer(c->c.getEnvironment().setActiveProfiles("prod"))
-            .withPropertyValues("server.ssl.enabled=true","server.ssl.client-auth=need",
+            .withPropertyValues("custody.books.enabled=true","spring.flyway.enabled=false","server.ssl.enabled=true","server.ssl.client-auth=need",
                 "spring.datasource.url=jdbc:postgresql://db/proxy?sslmode=verify-full",
                 "custody.security.issuer=https://id.invalid","custody.security.audience=proxy",
                 "custody.security.jwk-set-uri=https://id.invalid/keys",
@@ -36,7 +36,7 @@ class ProductionGuardTest {
     }
 
     @ParameterizedTest @ValueSource(strings={
-        "server.ssl.enabled=false","server.ssl.client-auth=want",
+        "custody.books.enabled=false","spring.flyway.enabled=true","server.ssl.enabled=false","server.ssl.client-auth=want",
         "spring.datasource.url=jdbc:postgresql://db/proxy?sslmode=require",
         "spring.datasource.url=jdbc:postgresql://db/proxy?sslmode=verify-full&sslmode=disable",
         "spring.flyway.url=jdbc:postgresql://db/proxy",

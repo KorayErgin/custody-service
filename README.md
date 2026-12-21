@@ -1,4 +1,4 @@
-# Cold Custody Proxy 0.8.0
+# Cold Custody Proxy 0.11.0
 
 Java 21, Maven, Spring Boot 3.5.16 ve PostgreSQL. Kurum içi geliştirme sürümü. Gerçek para veya anahtar kullanmayın. Üretim bağlantıları kapalıdır.
 
@@ -15,7 +15,26 @@ flowchart LR
     D --> O[Kalıcı yayın kuyruğu]
     O --> K[Tek Kafka topic]
     K --> P
+    F[Bağımsız defter ve sağlayıcı kapanışları] --> B[Gün sonu kontrolü]
+    B --> D
+    D --> S[Alarm kuyruğu]
+    S -->|mTLS| I[Kurum SIEM]
+    D --> Y[Şifreli ve imzalı yedek]
 ```
+
+## 0.11 geçişi
+
+V16 ile [imzalı arşiv teyidi](ops/retention.md) eklenir. Gönderici yalnız prod profiliyle etkinleşir. İzinler açılışta ve her yeni gönderim öncesi yeniden kontrol edilir. Eski makbuzlar için bağımsız yeniden doğrulama gerekir. [Geçiş kılavuzunu](ops/assurance.md) uygulamadan gönderimleri açmayın.
+
+[İmzalı HTTP ölçümü](ops/http-capacity.md) · [Senkron veritabanı geçişi](ops/failover.md) · [Çevrimdışı anomali ölçümü](ops/calibration.md)
+
+## 0.10 geçişi
+
+[Üretim kontrolleri ve geçiş adımları](ops/assurance.md) V13–V15 geçişini, JWT sertifika bağını, bağımsız saklama kanıtını ve risk-v2 uyumluluğunu açıklar. [İki JVM provası](ops/ha.md) ve [yük testi](ops/capacity.md) yerel kabul için ayrı çalışır. Test ortamı varsayılanlarında canlı dış gönderim kapalıdır.
+
+## 0.9 geçişi
+
+V11 ile risk profilleri, kesinleşme sürümleri, günlük mutabakat ve SIEM teslim kayıtları eklenir. V12 PostgreSQL üzerinde kapanan günü korur. Önce gönderimi durdurun ve [mutabakat kurulumunu](ops/books.md) tamamlayın. [Çalışma rolü izinlerini](ops/runtime-grants.sql) yeniden uygulayın. Üretim profilinde gönderim için günlük kontrol ve [SIEM](ops/siem.md) zorunludur. [Kurtarma provası](ops/recovery.md) ayrı bir geçici kümede çalışır.
 
 ## 0.8 geçişi
 
@@ -35,7 +54,7 @@ JDK 21 ile bu dizinde çalıştırın. Önce PostgreSQL'de boş, ayrılmış ver
 
 ```sh
 mvn package
-java -jar target/custody-proxy-0.8.0.jar
+java -jar target/custody-proxy-0.11.0.jar
 ```
 
 Varsayılan kurulumda ağ ve kullanıcı tanımı yok. Her firma için tenant ve her etkin ağ için policy satırı gerekir. policy.alias tek onaylı hedef takma adıdır. single_limit ve day_limit ücret dahil atomik birimde, per_minute pozitif işlem adedidir. revision her politika değişiminde artırılmalı. Politika yöneticisi de aynı tenant satırını FOR UPDATE ile kilitlemelidir. Kurum onaylı limit ve adres olmadan kayıt eklemeyin.
@@ -102,7 +121,17 @@ Bu betikler yalnız boş, izole test ortamı içindir. PostgreSQL, RabbitMQ ve K
 ./verify-local.sh
 RUNS=20 ./verify-local.sh
 ./ops/verify-recovery.sh
-java ops/VerifyPackage.java target/custody-proxy-0.8.0.jar ops/libraries.sha256
+java ops/VerifyPackage.java target/custody-proxy-0.11.0.jar ops/libraries.sha256
 ```
 
 Normal Maven testleri yerel ve H2 tabanlıdır. verify-local.sh gerçek PostgreSQL ve broker testlerini de çalıştırır. verify-recovery.sh ayrı JVM ve geri yüklenmiş veritabanı kullanır. Gerçek saklama bağlantıları bu testlerin dışındadır.
+
+## Çevrimdışı Swagger UI
+
+Java 21 ve yerel Maven deposunda org.webjars swagger-ui 5.30.1 olduğunda aşağıdaki komut, API sözleşmesini ve görüntüleme dosyalarını tek HTML içinde birleştirir. Sunucu başlatmaz. Canlı istek, token girişi ve harici doğrulama kapalıdır.
+
+```sh
+java ops/SwaggerPage.java swagger.html
+```
+
+İzole testlerde [ağ kopuşu](ops/partition.md), [imzalı arşivle iki JVM](ops/ha.md), [SIEM](ops/siem.md) ve [anomali ölçümü](ops/calibration.md) ayrı raporlanır.

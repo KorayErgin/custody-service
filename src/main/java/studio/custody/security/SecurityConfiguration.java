@@ -27,7 +27,7 @@ public class SecurityConfiguration {
     @Bean
     SecurityFilterChain custodySecurity(HttpSecurity http, ObjectProvider<JwtDecoder> decoders,
              ObjectProvider<LiveAuthority> authorities, ObjectProvider<SignatureVerifier> signatures,
-             ApplicationEventPublisher events,
+             ApplicationEventPublisher events, org.springframework.core.env.Environment env,
              @Value("${custody.security.issuer:}") String issuer,
              @Value("${custody.security.audience:}") String audience,
              @Value("${custody.security.jwk-set-uri:}") String uri) throws Exception {
@@ -36,7 +36,8 @@ public class SecurityConfiguration {
             decoder = NimbusJwtDecoder.withJwkSetUri(uri).build();
         }
         var guard = new PlatformGuard(decoder, issuer, audience, authorities.getIfAvailable(),
-                signatures.getIfAvailable(), events);
+                signatures.getIfAvailable(), events,env.matchesProfiles("prod") ||
+                    env.getProperty("custody.security.certificate-binding",Boolean.class,false));
         return http
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable)

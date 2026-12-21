@@ -151,6 +151,9 @@ class EventBridgeTest {
         assertEquals(0,count("bridge_quarantine"));
     }
     @Test void allReferenceEventTypesPreserveTheEnvelope() throws Exception {
+        referenceEvents(null);
+    }
+    void referenceEvents(java.nio.file.Path sampleDir) throws Exception {
         var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
         try (var in=new ClassPathResource("vault-1.43.11.json").getInputStream()) {
             var kinds=mapper.readTree(in).path("events");
@@ -190,6 +193,7 @@ class EventBridgeTest {
                     default -> { }
                 }
                 byte[] raw=mapper.writeValueAsBytes(root);
+                if(sampleDir!=null)java.nio.file.Files.write(sampleDir.resolve(type+".json"),raw);
                 assertEquals(EventBridge.Result.STORED,bridge.ingest(raw),type);
                 if(type.equals("AddressCreated")) assertEquals(account.path("id").asText(),
                     jdbc.queryForObject("select entity_ref from bridge_effect where event_id=?",String.class,root.path("id").asText()));

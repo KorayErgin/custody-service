@@ -83,42 +83,94 @@ class BrokerIT {
    assertEquals(1,db.queryForObject("select count(*) from operation where firm=?",Integer.class,f));
   }
  }
- static byte[] body(long id,long seq,String type){
-  return """
-     { "domainId":"89b7a138-b12c-4db0-b099-d16529accc03", "payload":{"type":"%s","id":"%s"},
-       "id":"%s", "sequenceNumber":%d, "savedAt":"2026-10-05T00:00:00Z", "extra":"İşlem" }
-     """.formatted(type,new UUID(2,id),new UUID(1,id),seq).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+ private static final String DOMAIN="89b7a138-b12c-4db0-b099-d16529accc03";
+ private byte[] body(long id,long seq,String type) throws Exception {
+  var root=ledger.json.createObjectNode().put("domainId",DOMAIN).put("id",new UUID(1,id).toString())
+      .put("sequenceNumber",seq).put("savedAt","2026-10-05T00:00:00Z").put("extra","İşlem");
+  var p=root.putObject("payload").put("type",type).put("id",new UUID(2,id).toString());
+  var account=ledger.json.createObjectNode().put("domainId",DOMAIN).put("id",new UUID(3,id).toString());
+  switch(type){
+   case "BalancesUpdated" -> {
+    p.remove("id");
+    p.set("accountReference",account);
+    p.putArray("tickerIds").add(new UUID(4,id).toString());
+   }
+   case "TransactionCreated" -> p.putArray("senderReferences").add(account);
+   case "TransactionDetected","TransactionUpdated" -> p.putArray("accountReferences").add(account);
+   case "QuarantineApplied","QuarantineSkipped" -> p.set("transferId",p.remove("id"));
+   case "AddressCreated" -> p.set("accountReference",account);
+   case "ComplianceConfigurationUpdated" -> {
+    p.remove("id");
+    p.set("accountReference",account);
+    p.put("revision",1).put("skipQuarantineFrom","None");
+   }
+   case "GenesisSucceeded" -> {
+    p.remove("id");
+    p.put("apiPublicKey","YQ==").put("messagingPublicKey","Yg==");
+   }
+   case "TrustedPublicKeyAdded","TrustedPublicKeyUpdated" -> {
+    p.remove("id");
+    p.put("publicKey","YQ==").put("signingPurpose","ApiSignatures");
+   }
+   case "DomainCreated" -> p.put("parentId",new UUID(5,id).toString());
+   case "SystemPropertySet" -> p.put("id","ANTI_REWIND_MODE");
+  }
+  return ledger.json.writerWithDefaultPrettyPrinter().writeValueAsBytes(root);
  }
- @Test void bridge() {
+
+ @Test void allVaultEventsKeepOriginalBytesAndQuarantineConflicts() throws Exception {
   long n=System.currentTimeMillis();
-  var a=body(n,n,"AccountCreated");
-  var b=body(n+1,n+1,"TransferUpdated");
+  List<String> types;
+  try(var schema=getClass().getResourceAsStream("/vault-1.43.11.json")){
+   types=Arrays.asList(ledger.json.treeToValue(ledger.json.readTree(schema).required("events"),String[].class));
+  }
+  assertEquals(39,types.size());
+  assertEquals(39,new HashSet<>(types).size());
+  Map<String,String> actions;
+  try(var file=getClass().getResourceAsStream("/event-actions.json")){
+   actions=ledger.json.readValue(file,new com.fasterxml.jackson.core.type.TypeReference<Map<String,String>>(){});
+  }
+  assertEquals(new HashSet<>(types),actions.keySet());
+  List<byte[]> expected=new ArrayList<>();
+  for(int i=0;i<types.size();i++)expected.add(body(n+i,n+i,types.get(i)));
+  var rejected=Map.of("ID_CONFLICT",body(n,n+80,"AccountUpdated"),
+      "SEQUENCE_CONFLICT",body(n+81,n,"TransferUpdated"),
+      "UNKNOWN_TYPE",body(n+82,n+82,"UnsupportedEvent"));
   try(var client=new KafkaConsumer<String,byte[]>(Map.of("bootstrap.servers","127.0.0.1:39092",
        "group.id",UUID.randomUUID().toString(),"auto.offset.reset","earliest"),
        new StringDeserializer(),new ByteArrayDeserializer())) {
    client.subscribe(List.of("platform.all"));
-   for(byte[] raw:List.of(a,a,b)) rabbit.send("","proxy.test",new Message(raw));
-   List<byte[]> got=new ArrayList<>();
-   long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(30);
-   boolean observing=false;
+   rabbit.send("","proxy.test",new Message(expected.getFirst()));
+   for(byte[] raw:rejected.values())rabbit.send("","proxy.test",new Message(raw));
+   // Replay the first envelope, then prove the queue still drains after invalid messages.
+   for(byte[] raw:expected)rabbit.send("","proxy.test",new Message(raw));
+   int received=0;
+   long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(45);
    while(System.nanoTime()<deadline){
-    client.poll(Duration.ofMillis(250)).forEach(r->{
-     if(Arrays.equals(a,r.value()) || Arrays.equals(b,r.value())) {
-      assertEquals("platform.all",r.topic());
-      assertEquals("89b7a138-b12c-4db0-b099-d16529accc03",r.key());
-      got.add(r.value());
-     }
-    });
-    if(got.size()>2) fail("Unexpected duplicate during observation");
-    if(got.size()==2 && !observing){
-     observing=true;
-     deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);
+    for(var r:client.poll(Duration.ofMillis(250))){
+     // SignedApiIT uses the same topic with another domain.
+     if(!DOMAIN.equals(r.key()))continue;
+     assertEquals("platform.all",r.topic());
+     assertTrue(received<types.size(),"Unexpected duplicate during observation");
+     assertArrayEquals(expected.get(received),r.value(),types.get(received));
+     if(++received==types.size())deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);
     }
    }
-   assertEquals(2,got.size());
-   assertArrayEquals(a,got.get(0));
-   assertArrayEquals(b,got.get(1));
-   assertEquals(2,db.queryForObject("select count(*) from bridge_inbox where seq in (?,?)",Integer.class,n,n+1));
+   assertEquals(types.size(),received);
+   assertEquals(types,db.queryForList("""
+       select i.kind from bridge_inbox i
+       join bridge_effect e using(domain_id,event_id)
+       join bridge_outbox o using(domain_id,event_id)
+       where i.domain_id=? and o.sent_ms is not null and o.topic='platform.all'
+       order by i.seq
+       """,String.class,DOMAIN));
+   assertEquals(types.stream().map(actions::get).toList(),db.queryForList("""
+       select e.action_code from bridge_inbox i join bridge_effect e using(domain_id,event_id)
+       where i.domain_id=? order by i.seq
+       """,String.class,DOMAIN));
+   assertEquals(types.size(),db.queryForObject("select count(*) from bridge_inbox where domain_id=?",Integer.class,DOMAIN));
+   rejected.forEach((reason,raw)->assertEquals(1,db.queryForObject(
+       "select count(*) from bridge_quarantine where reason=? and raw_body=?",Integer.class,reason,raw),reason));
   }
  }
 }

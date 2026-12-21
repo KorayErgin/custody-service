@@ -15,4 +15,9 @@ SELECT reason,count(*) AS quarantined_last_hour FROM bridge_quarantine
  WHERE received_ms>=(extract(epoch FROM now())::bigint-3600)*1000 GROUP BY reason;
 SELECT code,count(*) AS open_alerts,extract(epoch FROM now())::bigint-min(created) AS oldest_age_seconds FROM ops_alert WHERE acked_at IS NULL GROUP BY code;
 SELECT count(*) AS pending_unfreeze FROM unfreeze_request WHERE state='PENDING' AND created>extract(epoch FROM now())::bigint-900;
+SELECT count(*) AS pending_siem, max(d.attempts) AS max_attempts,
+       extract(epoch FROM now())::bigint-min(a.created) AS oldest_seconds
+ FROM ops_alert a LEFT JOIN siem_delivery d ON a.id=d.alert_id WHERE d.delivered_at IS NULL;
+SELECT reason,count(*) FROM (SELECT DISTINCT ON (wallet) reason FROM book_result
+ ORDER BY wallet,business_day DESC) latest GROUP BY reason;
 COMMIT;

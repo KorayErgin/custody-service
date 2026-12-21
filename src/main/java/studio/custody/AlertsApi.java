@@ -32,7 +32,7 @@ class AlertsApi {
         return ledger.db.query("""
             select id,code,ref,created from ops_alert
             where firm=? and acked_at is null order by
-                case when code in ('FROZEN','UNFROZEN','UNKNOWN_TIMEOUT','ANOMALY') then 0 else 1 end,
+                case when code in ('RETENTION_DELAY','BOOK_BREAK','FROZEN','UNFROZEN','UNKNOWN_TIMEOUT','ANOMALY') then 0 else 1 end,
                 created,id limit 100
             """,(rs,i)->new OpenAlert(rs.getString(1),rs.getString(2),rs.getString(3),rs.getLong(4)),
             actor.firm());

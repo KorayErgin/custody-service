@@ -58,7 +58,7 @@ class ProxyTest {
  @Autowired Provider provider;
  String wallet,transfer,choice,challenge,id;
  @BeforeEach void init() throws Exception{
-    for(String table:List.of("final_rejection","approval","operation","replay","policy","tenant")) db.update("delete from "+table);
+    for(String table:List.of("settlement_record","final_rejection","approval","operation","replay","policy","tenant")) db.update("delete from "+table);
     db.update("insert into tenant(firm) values('alpha')");
     db.update("insert into policy values('alpha','bitcoin','cold',80,120,4,1)");
     provider.version=1;provider.submissions=0;

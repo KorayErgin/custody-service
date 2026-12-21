@@ -34,6 +34,7 @@ class Ledger {
     final TransactionTemplate tx;
     final ObjectMapper json;
     final Clock clock;
+    @org.springframework.beans.factory.annotation.Value("${custody.books.enabled:false}") boolean booksEnabled;
     final ObjectProvider<VaultPort> ports;
     final AuditArchive archive;
 
@@ -140,6 +141,7 @@ class Ledger {
             && (w.requiredVersion()==null || b.version()>=w.requiredVersion())
             && (w.balanceVersion()==null || b.version()>w.balanceVersion()
                 || (b.version()==w.balanceVersion() && b.units().equals(w.units()))),503,"BALANCE_UNVERIFIED");
+        DailyBooks.verifyBalance(this,w.id(),b.version(),b.units());
         db.update("update operation set balance_version=?,units=? where id=?",b.version(),b.units(),w.id());
         var held=db.queryForObject("""
             select coalesce(sum(amount+fee),0) from operation where wallet=? and kind='transfer'
@@ -187,7 +189,8 @@ class Ledger {
                 quote(q,f,n,wallet,alias,amount,p);
                 var total=amount.add(q.fee());
                 risk(f,n,p,total,"");
-                BehaviorRisk.check(this,f,n,wallet,a.actor(),total,"");
+                DailyBooks.guard(this,wallet);
+                data.put("riskProfile",BehaviorRisk.check(this,f,n,wallet,a.actor(),total,"",q.address(),q.revision(),null));
                 require(available(wallet(f,wallet,n),b).compareTo(total)>=0,409,"INSUFFICIENT");
                 data.put("wallet",wallet).put("destination",alias).put("amount",amount.toString())
                     .put("address",q.address()).put("fee",q.fee().toString()).put("revision",q.revision());
