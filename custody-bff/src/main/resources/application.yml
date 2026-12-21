@@ -1,0 +1,12 @@
+server:
+  port: 18180
+  address: 127.0.0.1
+  forward-headers-strategy: none
+  error:
+    include-message: never
+    include-stacktrace: never
+    whitelabel.enabled: false
+  tomcat.connection-timeout: 8s
+spring:
+  application.name: custody-bff
+  web.resources.static-locations: file:../custody-ui/dist/

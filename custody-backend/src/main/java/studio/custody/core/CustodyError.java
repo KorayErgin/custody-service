@@ -1,0 +1,180 @@
+package studio.custody.core;
+
+import org.springframework.http.HttpStatusCode;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Closed error vocabulary shared by the HTTP filter, controllers and operational views. */
+public enum CustodyError {
+    AMBIGUOUS_HEADERS(Scope.REQUEST, Action.FIX_INPUT),
+    INVALID_KEY(Scope.REQUEST, Action.FIX_INPUT),
+    INVALID_LENGTH(Scope.REQUEST, Action.FIX_INPUT),
+    UNSUPPORTED_ENCODING(Scope.REQUEST, Action.FIX_INPUT),
+    JSON_ONLY(Scope.REQUEST, Action.FIX_INPUT),
+    INVALID_JSON(Scope.REQUEST, Action.FIX_INPUT),
+    METHOD_NOT_ALLOWED(Scope.REQUEST, Action.FIX_INPUT),
+    NOT_ACCEPTABLE(Scope.REQUEST, Action.FIX_INPUT),
+    FIELDS(Scope.REQUEST, Action.FIX_INPUT),
+    INVALID_CURSOR(Scope.REQUEST, Action.FIX_INPUT),
+    INVALID_MODE(Scope.REQUEST, Action.FIX_INPUT),
+    INVALID_TRANSFER(Scope.REQUEST, Action.FIX_INPUT),
+    DECISION(Scope.REQUEST, Action.FIX_INPUT),
+    NOT_FOUND(Scope.REQUEST, Action.FIX_INPUT),
+    NO_OPEN_ALERT(Scope.REQUEST, Action.FIX_INPUT),
+    TOKEN_REQUIRED(Scope.REQUEST, Action.REAUTHENTICATE),
+    INVALID_IDENTITY(Scope.REQUEST, Action.REAUTHENTICATE),
+    CERTIFICATE_BINDING(Scope.REQUEST, Action.REAUTHENTICATE),
+    UNEXPECTED_CHALLENGE(Scope.REQUEST, Action.REAUTHENTICATE),
+    MFA_REQUIRED(Scope.REQUEST, Action.REAUTHENTICATE),
+    SIGNATURE_REQUIRED(Scope.REQUEST, Action.REAUTHENTICATE),
+    INVALID_SIGNATURE(Scope.REQUEST, Action.REAUTHENTICATE),
+    SIGNER_MISMATCH(Scope.REQUEST, Action.REAUTHENTICATE),
+    ROLE(Scope.REQUEST, Action.CHECK_ACCESS),
+    TENANT(Scope.REQUEST, Action.CHECK_ACCESS),
+    ROLE_REVOKED(Scope.REQUEST, Action.CHECK_ACCESS),
+    NETWORK_DISABLED(Scope.REQUEST, Action.CHECK_ACCESS),
+    HOT_DISABLED(Scope.REQUEST, Action.CHECK_ACCESS),
+    IDENTITY_UNAVAILABLE(Scope.REQUEST, Action.BACKOFF),
+    SIGNATURE_VERIFIER_UNAVAILABLE(Scope.REQUEST, Action.BACKOFF),
+    AUDIT_UNAVAILABLE(Scope.REQUEST, Action.BACKOFF),
+    AUTHORITY_UNAVAILABLE(Scope.REQUEST, Action.BACKOFF),
+    RECONCILIATION_OFFLINE(Scope.REQUEST, Action.BACKOFF),
+    RECONCILIATION_COOLDOWN(Scope.REQUEST, Action.BACKOFF),
+    VAULT_OFFLINE(Scope.REQUEST, Action.BACKOFF),
+    HOT_VAULT_OFFLINE(Scope.REQUEST, Action.BACKOFF),
+    POLICY_UNAVAILABLE(Scope.REQUEST, Action.BACKOFF),
+    POLICY_UNVERIFIED(Scope.OPERATION, Action.REVIEW),
+    RIPPLE_DECISION_ONLY(Scope.OPERATION, Action.REVIEW),
+    CLIENT_NOT_ELIGIBLE(Scope.REQUEST, Action.CHECK_ACCESS),
+    CLIENT_BLOCKED(Scope.REQUEST, Action.CHECK_ACCESS),
+    SCOPE_STOPPED(Scope.OPERATION, Action.REVIEW),
+    ADDRESS_BLOCKED(Scope.OPERATION, Action.REVIEW),
+    RESERVE_FLOOR(Scope.WALLET, Action.REVIEW),
+    FROZEN(Scope.PLATFORM, Action.REVIEW),
+    NOT_FROZEN(Scope.REQUEST, Action.READ_STATE),
+    REQUEST_EXISTS(Scope.REQUEST, Action.READ_STATE),
+    KEY_CONFLICT(Scope.REQUEST, Action.READ_STATE),
+    DUPLICATE_APPROVAL(Scope.REQUEST, Action.READ_STATE),
+    STALE(Scope.REQUEST, Action.READ_STATE),
+    WALLET_UNAVAILABLE(Scope.REQUEST, Action.READ_STATE),
+    APPROVALS(Scope.OPERATION, Action.REVIEW),
+    CHECKER(Scope.OPERATION, Action.REVIEW),
+    SELF_APPROVAL(Scope.OPERATION, Action.REVIEW),
+    MAKER_INACTIVE(Scope.OPERATION, Action.REVIEW),
+    INTEGRITY(Scope.OPERATION, Action.REVIEW),
+    LIMIT(Scope.OPERATION, Action.REVIEW),
+    VELOCITY(Scope.OPERATION, Action.REVIEW),
+    INSUFFICIENT(Scope.OPERATION, Action.REVIEW),
+    RESERVATIONS_EXCEED_BALANCE(Scope.OPERATION, Action.REVIEW),
+    BALANCE_UNVERIFIED(Scope.OPERATION, Action.REVIEW),
+    QUOTE_UNVERIFIED(Scope.OPERATION, Action.REVIEW),
+    QUOTE_CHANGED(Scope.OPERATION, Action.REVIEW),
+    POLICY_CHANGED(Scope.OPERATION, Action.REVIEW),
+    ANOMALY_CONFIG(Scope.OPERATION, Action.REVIEW),
+    ANOMALY_PROFILE_CHANGED(Scope.OPERATION, Action.REVIEW),
+    ANOMALY_ACTOR_RATE(Scope.OPERATION, Action.REVIEW),
+    ANOMALY_SPLIT(Scope.OPERATION, Action.REVIEW),
+    ANOMALY_NO_DESTINATION_HISTORY(Scope.OPERATION, Action.REVIEW),
+    ANOMALY_DESTINATION(Scope.OPERATION, Action.REVIEW),
+    ANOMALY_AMOUNT(Scope.OPERATION, Action.REVIEW),
+    ANOMALY_DEVIATION(Scope.OPERATION, Action.REVIEW),
+    ANOMALY_DRIFT(Scope.OPERATION, Action.REVIEW),
+    ANOMALY_SMALL_SERIES(Scope.OPERATION, Action.REVIEW),
+    AUDIT_MISSING(Scope.OPERATION, Action.REVIEW),
+    AUDIT_MISMATCH(Scope.OPERATION, Action.REVIEW),
+    AUDIT_NOT_ARCHIVED(Scope.OPERATION, Action.REVIEW),
+    RETENTION_UNVERIFIED(Scope.OPERATION, Action.REVIEW),
+    UNCONFIRMED(Scope.OPERATION, Action.RECONCILE),
+    UNBOUND_RESULT(Scope.OPERATION, Action.RECONCILE),
+    CONFLICTING_EVIDENCE(Scope.OPERATION, Action.RECONCILE),
+    REJECTION_UNPROVEN(Scope.OPERATION, Action.RECONCILE),
+    UNAVAILABLE(Scope.OPERATION, Action.RECONCILE),
+    UNKNOWN(Scope.OPERATION, Action.RECONCILE),
+    BOOKS_DISABLED(Scope.WALLET, Action.RECONCILE),
+    BOOK_HOLD(Scope.WALLET, Action.RECONCILE),
+    BOOK_VERSION_CONFLICT(Scope.WALLET, Action.RECONCILE),
+    CUT_CONFLICT(Scope.WALLET, Action.RECONCILE),
+    SCOPE_REQUIRED(Scope.WALLET, Action.RECONCILE),
+    CLOSE_MISSING(Scope.WALLET, Action.RECONCILE),
+    BAD_EVIDENCE(Scope.WALLET, Action.RECONCILE),
+    UNRESOLVED(Scope.WALLET, Action.RECONCILE),
+    STALE_CLOSE(Scope.WALLET, Action.RECONCILE),
+    DEBIT_MISMATCH(Scope.WALLET, Action.RECONCILE),
+    BALANCE_MISMATCH(Scope.WALLET, Action.RECONCILE),
+    SIZE(Scope.EVENT, Action.QUARANTINE),
+    DOMAIN(Scope.EVENT, Action.QUARANTINE),
+    CROSS_DOMAIN(Scope.EVENT, Action.QUARANTINE),
+    UNROUTABLE_DOMAIN(Scope.EVENT, Action.QUARANTINE),
+    SEQUENCE(Scope.EVENT, Action.QUARANTINE),
+    SEQUENCE_CONFLICT(Scope.EVENT, Action.QUARANTINE),
+    ID_CONFLICT(Scope.EVENT, Action.QUARANTINE),
+    UNKNOWN_TYPE(Scope.EVENT, Action.QUARANTINE),
+    MALFORMED_EVENT(Scope.EVENT, Action.QUARANTINE),
+    UUID(Scope.EVENT, Action.QUARANTINE),
+    ARRAY(Scope.EVENT, Action.QUARANTINE),
+    ENUM(Scope.EVENT, Action.QUARANTINE),
+    LEDGER_ID(Scope.EVENT, Action.QUARANTINE),
+    TEXT(Scope.EVENT, Action.QUARANTINE),
+    NUMBER(Scope.EVENT, Action.QUARANTINE),
+    REVIEW_LEDGER(Scope.MONITOR, Action.INVESTIGATE),
+    REVIEW_COMPLIANCE(Scope.MONITOR, Action.INVESTIGATE),
+    REVIEW_POLICY(Scope.MONITOR, Action.INVESTIGATE),
+    REVIEW_TRUST(Scope.MONITOR, Action.INVESTIGATE),
+    REVIEW_QUARANTINE(Scope.MONITOR, Action.INVESTIGATE),
+    QUARANTINE(Scope.MONITOR, Action.INVESTIGATE),
+    ARCHIVE_DELAY(Scope.MONITOR, Action.INVESTIGATE),
+    RETENTION_DELAY(Scope.MONITOR, Action.INVESTIGATE),
+    OUTBOX_DELAY(Scope.MONITOR, Action.INVESTIGATE),
+    UNKNOWN_TIMEOUT(Scope.MONITOR, Action.INVESTIGATE),
+    BOOK_BREAK(Scope.MONITOR, Action.INVESTIGATE),
+    ANOMALY(Scope.MONITOR, Action.INVESTIGATE),
+    SIEM_POLL_FAILED(Scope.MONITOR, Action.INVESTIGATE),
+    NO_ACK(Scope.MONITOR, Action.BACKOFF),
+    TIMEOUT(Scope.MONITOR, Action.BACKOFF),
+    INTERRUPTED(Scope.MONITOR, Action.BACKOFF),
+    TRANSPORT(Scope.MONITOR, Action.BACKOFF),
+    INTERNAL(Scope.OPERATION, Action.REVIEW),
+    BALANCE_STALE(Scope.MONITOR, Action.INVESTIGATE),
+    NODE_LAG_WARNING(Scope.MONITOR, Action.INVESTIGATE),
+    NODE_MISSING(Scope.NETWORK, Action.REVIEW),
+    NODE_STALE(Scope.NETWORK, Action.REVIEW),
+    NODE_INVALID(Scope.NETWORK, Action.REVIEW),
+    NODE_UNSYNCED(Scope.NETWORK, Action.REVIEW),
+    ASSET_NOT_CONFIGURED(Scope.ASSET, Action.REVIEW),
+    REBALANCE_ROUTE(Scope.OPERATION, Action.REVIEW),
+    ASSET_STATE(Scope.ASSET, Action.REVIEW),
+    ASSET_IN_USE(Scope.ASSET, Action.REVIEW),
+    ASSET_CHANGE_PENDING(Scope.ASSET, Action.REVIEW),
+    ASSET_CLEARANCE_REQUIRED(Scope.ASSET, Action.REVIEW),
+    ASSET_INTENT_OFFLINE(Scope.ASSET, Action.REVIEW),
+    INTENT_UNCONFIRMED(Scope.ASSET, Action.RECONCILE),
+    INTENT_UNKNOWN(Scope.ASSET, Action.RECONCILE);
+
+    public enum Scope { REQUEST, PLATFORM, OPERATION, WALLET, EVENT, MONITOR, NETWORK, ASSET }
+    public enum Action { FIX_INPUT, REAUTHENTICATE, CHECK_ACCESS, BACKOFF, REVIEW, READ_STATE, RECONCILE, QUARANTINE, INVESTIGATE }
+
+    public record Body(String error,boolean blocking,boolean retryable,String scope,String action) {}
+    private final Scope scope;
+    private final Action action;
+
+    CustodyError(Scope scope,Action action){
+        this.scope=scope;
+        this.action=action;
+    }
+    public boolean blocking(){return scope!=Scope.MONITOR;}
+    public boolean retryable(){return action==Action.BACKOFF;}
+    public Body body(){return new Body(name(),blocking(),retryable(),scope.name(),action.name());}
+
+    public static CustodyError of(String code){
+        if(code==null)return INTERNAL;
+        try{return valueOf(code);}
+        catch(IllegalArgumentException unknown){return INTERNAL;}
+    }
+    public static ResponseStatusException exception(int status,String code){
+        var error=of(code);
+        if(!error.blocking() || error==INTERNAL || status<400 || status>599){
+            error=INTERNAL;
+            status=500;
+        }
+        return new ResponseStatusException(HttpStatusCode.valueOf(status),error.name());
+    }
+}
